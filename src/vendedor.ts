@@ -23,6 +23,7 @@ import {
   porcentajeDeLista,
   pujasFantasma,
   type Accion,
+  type Entrada,
   type Estado,
   type Fantasma,
   type Ronda,
@@ -55,6 +56,8 @@ export interface Respuesta {
   porcentaje: number | null;
   fuente: "ia" | "guion";
   fantasma: Fantasma;
+  /** What the buyer's message was read as, for the end-of-game stats. */
+  lectura: { intencion: Entrada["intencion"]; insulto: boolean; trueque: boolean };
 }
 
 const numero = (n: unknown, min: number, max: number, def: number) => {
@@ -130,6 +133,11 @@ export async function atender(env: Env, pedido: Pedido): Promise<Respuesta> {
         ? null
         : porcentajeDeLista(p, r.accion.precio),
     fuente: ia ? "ia" : "guion",
+    lectura: {
+      intencion: entrada.intencion,
+      insulto: Boolean(entrada.insulto) || entrada.intencion === "insulto",
+      trueque: Boolean(entrada.trueque),
+    },
     fantasma:
       r.accion.tipo === "bloqueado"
         ? { segundo: pedido.segundos, comprador: r.accion.comprador, puja: r.accion.precio }
