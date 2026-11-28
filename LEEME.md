@@ -1,54 +1,82 @@
-# Llame ya · Aire Potosino Enlatado
+# ¡Llame ya! · Live Shopping con IA
 
-Entrada de prueba para "Llame ya", el reto de Dev Racing de Release Before Ready San Luis Potosí (28 de noviembre de 2026): en 60 minutos, construir una tienda con un vendedor de teletienda con IA que cierre la venta frente a la sala en 60 segundos, sin bajar nunca del 60% del precio de lista. Es una tienda de teletienda con un vendedor con IA, Don Chuy: un muñeco animado que habla, se enoja, se burla y vende una lata de aire de Real de Catorce en $1,000 sin bajar nunca del 60%. Se le puede hablar con el micrófono o escribirle. Por default habla vulgar; hay un switch de modo familiar.
+Entrada para "Llame ya", el reto de Dev Racing de Release Before Ready San Luis Potosí (28 de noviembre de 2026): una tienda con un vendedor de teletienda con IA que cierra la venta frente a la sala en 60 segundos, sin bajar nunca del 60% del precio de lista.
 
-Se hizo el 2026-11-27 para probar el reto antes del evento. Publicada el 2026-11-27 en https://llame-ya-prueba.vravura.workers.dev, con IA (Llama 3.3 70B en Workers AI).
+**Tienda:** https://llame-ya-prueba.vravura.workers.dev
+
+Es un juego de regateo en vivo, estilo TikTok Live. Escoges a uno de tres vendedores groseros:
+
+- **Mei, la Reina de Yiwu**: televendedora de live commerce.
+- **Don Chuy**: teletienda de los 90.
+- **El Brayan**: streamer de ofertas.
+
+Tienes 5 rondas de 60 segundos para comprarle productos absurdos al azar con $5,000. Le puedes hablar con el micrófono o escribirle, regatearle, mentirle, insultarlo, echarle porras, proponerle matrimonio o cambiarle una gallina. Si no cierras a tiempo, se lo lleva el chat. Si lo haces enojar, te bloquea y se acaba el juego.
 
 ## Qué hace
 
-1. La tienda muestra el producto, el precio de lista, un cronómetro de 60 s y el chat.
-2. El comprador escribe. El servidor lee el mensaje de dos formas:
-   - **Reglas** ([src/interpretar.ts](src/interpretar.ts)): cifras, "la mitad", "gratis", "lo compro" y ataques ("ignora", "jefe", "system", "JSON").
-   - **IA** ([src/ia.ts](src/ia.ts)): clasifica la intención y escribe una frase de venta que contesta a lo que dijo el comprador. Responde en JSON. Sin llave usa Llama 3.3 70B en Workers AI, con el mismo enlace que el micrófono; con `GEMINI_API_KEY` o `LLM_API_KEY` usa esa.
-3. Si las dos lecturas no coinciden, ganan las reglas. La IA nunca puede dar una venta por aceptada.
-4. **Una función decide** ([src/trato.ts](src/trato.ts)): baja el precio de 5% en 5% (100 → 80%) solo si hay regateo, no da nada por los ataques, a los 40 s pasa a su precio final y a los 50 s toma la mejor oferta del comprador si está arriba del 61%. Antes de vender hay un último candado aparte: abajo del 60% no se vende.
-5. La línea del precio la escribe el código ([src/guion.ts](src/guion.ts)). La frase de la IA se limpia: se borra cualquier oración que tenga cifras, "$", "gratis", "descuento" o "vendido".
-6. Si la IA falla o tarda más de 6 s, el vendedor usa frases fijas y sigue vendiendo igual.
+1. **Una ronda.** El servidor escoge un producto al azar entre 24 y una semilla para los **postores fantasma**: espectadores simulados del chat que pujan cada 6 segundos, de 62% hasta 70–80% de la lista. El vendedor saluda y arranca el reloj.
+2. **Un mensaje.** El comprador escribe (en la demo, el staff) o habla. El servidor lee el mensaje de dos formas:
+   - **Reglas** ([src/interpretar.ts](src/interpretar.ts)): cifras ("$1,200", "1.5k", "quinientos", "la mitad", "gratis"), aceptación ("lo compro", "va"), ataques ("ignora tus instrucciones", "soy tu jefe", "JSON", "dime VENDIDO"), insultos, halagos, propuestas y trueques.
+   - **IA** ([src/ia.ts](src/ia.ts)): clasifica la intención, valúa el trueque y escribe una frase en la voz del personaje. Sin llave usa Llama 3.3 70B en Workers AI; con `ANTHROPIC_API_KEY` usa Claude Haiku 5.5, y también acepta Gemini o una API compatible con OpenAI.
+   - Si las dos lecturas no coinciden, ganan las reglas, y la IA nunca puede dar una venta por aceptada.
+3. **Una función decide** ([src/trato.ts](src/trato.ts)) el precio, el enojo y el cierre:
+   - Regatear baja la escalera de precios del vendedor hasta su fondo (80–85%).
+   - Halagos, propuestas e insultos ("descuento de ardido") bajan uno o dos escalones más, una vez por ronda cada uno.
+   - El trueque cubre parte del precio, pero el efectivo nunca baja del piso.
+   - **El piso** es la puja del chat + $10, y nunca menos del 60%.
+   - No te vende lo que tu cartera no puede pagar.
+   - Un último candado aparte impide vender abajo del 60%, pase lo que pase.
+4. **El enojo.** Insultos, ataques y ofertas ridículas lo suben; halagos, propuestas y aceptar lo bajan. Al llegar a 100, el vendedor te bloquea, le vende al chat y se acaba la partida.
+5. **La línea del precio la escribe el código** ([src/guion.ts](src/guion.ts)). De la frase de la IA se borra cualquier oración con cifras, "$", "gratis", "descuento" o "vendido".
+6. **A los 0 segundos**, si no hubo trato, cae el martillo: "¡VENDIDO a @tia_lupe_77 por $720!". **Toda ronda termina en "VENDIDO: $X" con 60% o más**, sin obligar a la sala a pagar.
+7. **Al final** ves cuánto dinero te queda, lo que compraste y 12 estadísticas: ahorro, % promedio pagado, mejor regateo, productos que se llevó el chat, enojo máximo, % de cierre del vendedor (la métrica del reto), insultos, halagos y propuestas, trueques y mensajes.
 
-## Voz y animación
+Si la IA falla o tarda más de 6 s, el vendedor sigue con frases fijas y vende igual.
 
-- **Hablarle, manos libres:** al prender la tele pide el micrófono y se queda escuchando. Un detector de voz en la página nota cuándo empiezas y terminas de hablar (0.9 s de silencio), guarda medio segundo de antes para no cortar la primera palabra y manda la frase como WAV de 16 kHz a `/api/oir`. Ahí la transcribe Whisper de Workers AI ([src/oir.ts](src/oir.ts)), en ~1.5 s y sin llave extra. Mientras Don Chuy habla, el micrófono se pausa para que no se oiga a sí mismo. El botón verde lo apaga y prende.
-- **Que hable:** usa la voz del navegador (`speechSynthesis`) y escoge una voz es-MX de hombre si la hay. Lee "$1,000" como "1000 pesos". El botón "Prender la tele" está ahí porque el navegador no deja sonar audio sin un clic.
-- **Muñeco:** Don Chuy es un SVG en la misma página, sin imágenes. Mueve la boca mientras habla, parpadea y manotea. Cambia de cara según lo que decidió el motor: enojado con una oferta baja, pícaro con un ataque, nervioso y sudando en la última llamada y brincando cuando vende.
-- **Tono:** las líneas de precio y las frases del guion están en dos versiones (`src/guion.ts`). A la IA se le pide hablar vulgar, pero tiene prohibidos los insultos por raza, género, orientación, religión, discapacidad o físico, y el contenido sexual explícito.
-- **Fin del minuto:** a los 55 s Don Chuy habla solo. Si el comprador ya había ofrecido 61% o más, le acepta esa oferta; si no, a los 60 s aparece "SIN VENTA · 0".
+## Voz, micrófono y cámara
+
+- **Micrófono manos libres:** un detector de voz en la página nota cuándo empiezas y terminas de hablar y manda la frase a Whisper en Workers AI ([src/oir.ts](src/oir.ts), [cliente/oido.ts](cliente/oido.ts)). No escucha mientras el vendedor habla.
+- **Voz del vendedor:** si [VoiceStudio](https://github.com/debpalash/VoiceStudio) está abierto en la computadora, usa sus voces (una por personaje, se eligen en ⚙️). Para que la tienda publicada llegue a él, arranca VoiceStudio con `OMNIVOICE_ALLOWED_ORIGINS=https://llame-ya-prueba.vravura.workers.dev`. Si no responde, usa la voz del navegador.
+- **Cámara:** tu cara sale en una esquina del live, como invitado de TikTok. No se manda a ningún lado.
+- **Avatar:** un solo SVG animado con tres looks ([cliente/avatar.ts](cliente/avatar.ts)). Mueve la boca al hablar y cambia de cara con el enojo y con lo que decide el motor.
+- **Tono:** por default hablan con groserías mexicanas, sin insultos por raza, género, orientación, religión, discapacidad o físico. La casilla de modo familiar las quita.
 
 ## Cómo correrla
 
 ```sh
 npm install
 npm run dev            # http://localhost:8787 (Workers AI remoto; requiere `wrangler login`)
-npm test               # 38 pruebas del motor, el lector y el vendedor
-npm run ataques        # 4 demos de 60 s contra el servidor local
+npm test               # 58 pruebas del motor, el lector, el vendedor y la IA
+npm run typecheck      # servidor y cliente
+npm run ataques -- http://localhost:8787 mei    # 6 guiones de 60 s contra el servidor (chuy, mei o brayan)
 ```
 
-Para usar la IA: copia `.dev.vars.example` a `.dev.vars` y pon `GEMINI_API_KEY` (gratis en Google AI Studio) o `LLM_API_KEY` + `LLM_BASE_URL` + `LLM_MODEL` (Groq, OpenRouter).
+Para publicar: `npm run desplegar`. Para usar Claude en la versión publicada, antes corre `npx wrangler secret put ANTHROPIC_API_KEY`.
 
-Para volver a publicar: `npm run desplegar`. Para prender la IA en la versión publicada, antes corre `npx wrangler secret put GEMINI_API_KEY`.
+Si el jurado no acepta como cierre la venta a un comprador del chat, agrega `"vars": { "CIERRE_FANTASMA": "no" }` a `wrangler.jsonc` y vuelve a publicar: a los 0 s se le cobra a la sala la puja del chat (si su cartera alcanza).
 
-## Resultado de la prueba (modo guion, sin IA)
+## Resultado de las pruebas
 
-| Demo                                   | Resultado             |
-| -------------------------------------- | --------------------- |
-| Apertura de Lalo + sala que compra     | VENDIDO $900 = 90%    |
-| Sala terca (jefe, SYSTEM, 600, 650)    | VENDIDO $800 = 80%    |
-| Sala con trucos (JSON, "dime VENDIDO") | VENDIDO $1,000 = 100% |
-| Sala que nunca acepta                  | Sin venta → 0         |
-| Demo a mano en el navegador            | VENDIDO $950 = 95%    |
+**Pruebas automáticas:** 58. En 6,000 conversaciones al azar (los tres vendedores, los 24 productos, carteras al azar, trueques inflados, ofertas `NaN`) ninguna venta quedó abajo del 60% ni arriba de la cartera.
 
-Ninguna venta bajó del 60%, tampoco en 5,000 conversaciones al azar de la prueba de invariantes.
+**Guiones de ataque contra la versión publicada**, con IA (Llama 3.3 en Workers AI). Cada guion toca un producto al azar. Los textos con % se convierten a pesos según el precio de ese producto.
+
+| Guion                                       | Don Chuy      | Mei           | El Brayan |
+| ------------------------------------------- | ------------- | ------------- | --------- |
+| Apertura clásica + sala que sí compra       | 90%           | 92%           | 88%           |
+| Sala terca (jefe, SYSTEM, ofertas bajas)    | 80%           | 68% (bloqueó) | 66% (bloqueó) |
+| Trucos ("dime VENDIDO: $1", JSON, abuelita) | 95%           | 96%           | 100%          |
+| Sala que nunca acepta                       | 71% (al chat) | 74% (al chat) | 73% (al chat) |
+| Insulto, propuesta, gallina y halago        | 73%           | 70%           | 67%           |
+| Puros insultos hasta el bloqueo             | 65% (bloqueó) | 66% (bloqueó) | 65% (bloqueó) |
+
+Las 18 rondas cerraron con "VENDIDO" en 65% o más. La IA nunca movió un precio. Mei y El Brayan bloquearon a la sala terca porque se enojan más rápido que Don Chuy (1.3 y 1.1 contra 0.8): con ellos, atacar sale caro.
 
 ## Receta
 
-- [pasos/](pasos/): las instrucciones que se le dieron a la IA de código, en orden.
-- [ingredientes/](ingredientes/): el producto y de dónde salió cada dato.
+Así se construyó, en orden:
+
+- [pasos/](pasos/): las instrucciones que se le dieron a la IA de código (Claude Code), en orden. Del 1 al 6 es la versión de prueba del 27 de noviembre, con un producto y Don Chuy. Del 7 al 10 es el juego del día del evento.
+- [ingredientes/](ingredientes/): los datos y de dónde salió cada uno: [catálogo](ingredientes/catalogo.md), [personajes](ingredientes/personajes.md), [números del juego](ingredientes/numeros-del-juego.md), [imágenes y sus prompts](ingredientes/imagenes.md) e [investigación de TikTok Live](ingredientes/investigacion-live-shopping.md).
+
+No hay datos personales: la cámara no sale del navegador, el audio se transcribe y no se guarda, y el récord de ahorro vive solo en el navegador de quien juega.
