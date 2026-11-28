@@ -1,0 +1,7 @@
+{
+  // Local helper only (never deployed): Flux on Workers AI for the catalog images.
+  "name": "llame-ya-imagenes",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  "ai": { "binding": "AI" }
+}

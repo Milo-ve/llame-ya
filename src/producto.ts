@@ -27,7 +27,7 @@ const p = (
   precioLista,
   moneda: "MXN",
   emoji,
-  imagen: `/img/productos/${id}.webp`,
+  imagen: `/img/productos/${id}.jpg`,
   detalles,
 });
 

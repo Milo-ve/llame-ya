@@ -3,14 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "typecheck": "tsc --noEmit",
+    "dev": "npm run cliente && wrangler dev",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p cliente",
     "test": "vitest run",
     "ataques": "tsx scripts/ataques.ts",
-    "desplegar": "npm run typecheck && npm test && wrangler deploy"
+    "desplegar": "npm run typecheck && npm test && wrangler deploy",
+    "imagenes": "tsx scripts/imagenes.ts",
+    "cliente": "esbuild cliente/app.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=public/app.js"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261026.1",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^2.1.9",
